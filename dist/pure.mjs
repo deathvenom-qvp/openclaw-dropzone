@@ -2,6 +2,11 @@
 var tooManyFiles = (count, max) => `The folder has ${count.toLocaleString("en-US")} ${count === 1 ? "file" : "files"}, over the ${max.toLocaleString("en-US")} limit. Zip it and use Upload large file instead.`;
 
 // src/pure.ts
+function fileOf(entry) {
+  const file = entry.file;
+  if (!file) return Promise.resolve(void 0);
+  return new Promise((resolve) => file((blob) => resolve(blob), () => resolve(void 0)));
+}
 function readAll(reader) {
   return new Promise((resolve, reject) => {
     const all = [];
@@ -47,12 +52,12 @@ async function collectDropped(transfer) {
     if (entry?.isDirectory) {
       const files = [];
       for (const walked of await walkDirectory(entry)) {
-        const blob = await walked.entry.file?.();
+        const blob = await fileOf(walked.entry);
         if (blob) files.push({ path: walked.path, size: blob.size, blob });
       }
       if (files.length > 0) out.push({ name: entry.name, kind: "folder", files });
     } else if (entry?.isFile) {
-      const blob = await entry.file?.();
+      const blob = await fileOf(entry);
       if (blob) out.push({ name: entry.name, kind: "file", files: [{ path: "", size: blob.size, blob }] });
     } else {
       const file = item.getAsFile?.();
@@ -96,6 +101,7 @@ ${shown.join("\n")}`;
 export {
   collectDropped,
   countFiles,
+  fileOf,
   mb,
   nameOf,
   pathLine,

@@ -98,3 +98,12 @@ Patch release: all eleven findings of the ponytail audit (`.scratch/ponytail-aud
 
 ### Quality
 - Unit suite + `bash test/run.sh` re-run on the release tree (see the finisher report for exit codes and coverage).
+
+## 7. Changelog — 0.4.2 (2026-12-12)
+
+Patch release: Ken's live-UI feedback — standard logos, standard popup, and the folder-drop bug his browser was the first to hit.
+
+### Dropzone 0.4.2
+- **Standard upload logos:** the composer buttons keep the host's built-in icons (paperclip for files, folder for folders) instead of the custom mask overrides; the New Chat page buttons get the same lucide glyphs instead of a solid square. `src/icon.svg` / `src/folder.svg` are deleted.
+- **Standard popup dialog:** the drop progress band and rejection toast render with the host's standard `agent-chat__composer-status` / `-status-band` component — the same one the standard upload status uses; only the floating placement stays with the plugin.
+- **Folder drop fixed:** the real `FileEntry.file()` is callback-based and requires its success callback; the walk called it bare, so every real folder drop died with "1 argument required, but only 0 present" (the e2e fixtures mocked a zero-arg promise and hid it). `fileOf()` in `pure.ts` wraps the callback API, and the unit fixtures now mimic the real browser contract.

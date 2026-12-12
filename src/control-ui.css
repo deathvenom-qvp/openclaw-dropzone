@@ -1,23 +1,6 @@
-/* Composer actions only accept built-in icon names, so draw these here.
+/* Composer actions keep the host's built-in icons (paperclip / folder); the
+   custom mask overrides were dropped when Ken asked for the standard logos.
    While an upload runs (aria-pressed="true") the host's stop square stays. */
-.agent-chat__composer-action:is([aria-label="Upload large file"], [aria-label="Upload folder"])[aria-pressed="false"] {
-  & svg {
-    display: none;
-  }
-  &::before {
-    content: "";
-    width: 21px;
-    height: 21px;
-    background: currentColor;
-    mask: var(--dropzone-icon) center / contain no-repeat;
-  }
-}
-.agent-chat__composer-action[aria-label="Upload large file"] {
-  --dropzone-icon: url("./icon.svg");
-}
-.agent-chat__composer-action[aria-label="Upload folder"] {
-  --dropzone-icon: url("./folder.svg");
-}
 
 /* ADR 0003: the upload control REPLACES the default add-files button. The host
    offers no hook to remove it, so hide it by class name — the same approach as
@@ -73,23 +56,16 @@
   }
 }
 
-/* Progress band and Rejection toast for drops: dismissible, naming what happened. */
+/* Progress band and Rejection toast for drops: floating, dismissible, naming
+   what happened. The surface and band layout come from the host's standard
+   composer-status classes (added by drop.ts), the same component the standard
+   upload status uses; only the floating placement is ours. */
 .dropzone-band {
   position: fixed;
   left: 50%;
   bottom: 16px;
   transform: translateX(-50%);
   z-index: 95;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  max-width: min(560px, calc(100vw - 32px));
-  padding: 8px 12px;
-  border: 1px solid var(--border-strong, #555);
-  border-radius: var(--radius-md, 10px);
-  background: var(--bg-content, var(--bg-elevated, #23252b));
-  box-shadow: var(--shadow-sm, 0 6px 24px rgb(0 0 0 / 25%));
-  font-size: 13px;
   &[hidden] {
     display: none;
   }
@@ -111,6 +87,10 @@
   & .btn {
     flex: none;
   }
+}
+/* The host status band is width:100%; a floating card must not stretch. */
+.dropzone-band.agent-chat__composer-status {
+  width: min(560px, calc(100vw - 32px));
 }
 .dropzone-toast {
   bottom: 64px;

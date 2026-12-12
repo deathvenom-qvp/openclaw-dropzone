@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import {
   collectDropped,
   countFiles,
+  fileOf,
   mb,
   nameOf,
   pathLine,
@@ -15,7 +16,7 @@ import {
   withPath,
 } from "../dist/pure.mjs";
 
-const fileEntry = (name, size) => ({ isFile: true, isDirectory: false, name, file: async () => ({ size, name }) });
+const fileEntry = (name, size) => ({ isFile: true, isDirectory: false, name, file: (ok) => ok({ size, name }) });
 const paged = (entries) => ({
   readEntries(ok) {
     const batch = entries.splice(0, 100); // Chrome hands over at most 100 at a time.
@@ -44,7 +45,7 @@ test("walk: sizes and blobs come from the entries", async () => {
   const root = dirEntry("r", [fileEntry("a.bin", 42)]);
   const walked = await walkDirectory(root);
   assert.equal(walked.length, 1);
-  assert.equal((await walked[0].entry.file()).size, 42);
+  assert.equal((await fileOf(walked[0].entry)).size, 42);
 });
 
 test("walk: symlink cycle guard — identity and path repeats terminate", async () => {

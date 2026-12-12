@@ -46,7 +46,9 @@ export default defineControlUiPlugin({
       host.ui.registerAction({
         id,
         label,
-        icon: "paperclip", // shown only if control-ui.css stops matching
+        // The host's standard logos: the attach button's paperclip for files,
+        // the built-in folder glyph for folders.
+        icon: kind === "folder" ? "folder" : "paperclip",
         placement: "composer",
         // A chat shows one upload at a time, so starting the other kind would replace it.
         resolve: (context) => ({ disabled: (jobs.get(keyOf(context))?.kind ?? kind) !== kind }),

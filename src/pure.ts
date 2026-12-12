@@ -18,8 +18,16 @@ export type DirLike = {
   isFile: boolean;
   name: string;
   createReader?: () => { readEntries: (ok: (batch: DirLike[]) => void, err?: (error: unknown) => void) => void };
-  file?: () => Promise<BlobLike>;
+  /** The real FileEntry.file() is callback-based and requires its success callback. */
+  file?: (ok: (file: BlobLike & { name?: string }) => void, err?: (error: unknown) => void) => void;
 };
+
+/** Await the callback-based FileEntry.file() without inventing a second API. */
+export function fileOf(entry: DirLike): Promise<(BlobLike & { name?: string }) | undefined> {
+  const file = entry.file;
+  if (!file) return Promise.resolve(undefined);
+  return new Promise((resolve) => file((blob) => resolve(blob), () => resolve(undefined)));
+}
 
 export type WalkedFile = { path: string; entry: DirLike };
 
@@ -108,12 +116,12 @@ export async function collectDropped(transfer: DropTransfer): Promise<Dropped[]>
     if (entry?.isDirectory) {
       const files: DroppedFile[] = [];
       for (const walked of await walkDirectory(entry)) {
-        const blob = (await walked.entry.file?.()) as BlobLike | undefined;
+        const blob = await fileOf(walked.entry);
         if (blob) files.push({ path: walked.path, size: blob.size, blob });
       }
       if (files.length > 0) out.push({ name: entry.name, kind: "folder", files });
     } else if (entry?.isFile) {
-      const blob = (await entry.file?.()) as (BlobLike & { name?: string }) | undefined;
+      const blob = await fileOf(entry);
       if (blob) out.push({ name: entry.name, kind: "file", files: [{ path: "", size: blob.size, blob }] });
     } else {
       const file = item.getAsFile?.();

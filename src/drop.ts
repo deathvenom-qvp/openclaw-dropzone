@@ -19,16 +19,20 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
 }
 
 function band(className: string): Band {
-  const root = element("div", className);
+  // The host's standard composer-status component, the same one the standard
+  // upload status uses; only the floating placement class is ours.
+  const root = element("div", `agent-chat__composer-status dropzone-band ${className}`);
+  const inner = element("div", "agent-chat__composer-status-band");
   const title = element("strong", "dropzone-band__title");
-  const detail = element("span", "dropzone-band__detail");
+  const detail = element("span", "dropzone-band__detail agent-chat__composer-status-text");
   const cancel = element("button", "btn btn--sm dropzone-band__cancel");
   cancel.type = "button";
   cancel.textContent = "Cancel";
   const dismiss = element("button", "btn btn--sm dropzone-band__dismiss");
   dismiss.type = "button";
   dismiss.textContent = "Dismiss";
-  root.append(title, detail, cancel, dismiss);
+  inner.append(title, detail, cancel, dismiss);
+  root.append(inner);
   return { root, title, detail, cancel, dismiss };
 }
 

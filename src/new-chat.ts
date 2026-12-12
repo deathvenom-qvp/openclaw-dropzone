@@ -17,6 +17,14 @@ const SEND = ".new-session-page__start-submit";
 const LABELS: Record<Kind, string> = { file: "Upload large file", folder: "Upload folder" };
 const KINDS = Object.keys(LABELS) as Kind[];
 
+/** The host's standard icons (lucide paperclip / folder), stroked like the host's. */
+const ICONS: Record<Kind, string> = {
+  file:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
+  folder:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
+};
+
 /** The page's one upload. It outlives the page, and the activation that started it. */
 let current: { job: Job; abort: AbortController; saved?: string } | undefined;
 let starting = false;
@@ -116,7 +124,7 @@ export function installNewChat(host: ControlUiHost): () => void {
     const button = element("button", "agent-chat__input-btn agent-chat__composer-action");
     button.type = "button";
     button.setAttribute("aria-label", LABELS[kind]);
-    button.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+    button.innerHTML = ICONS[kind];
     button.addEventListener("click", () => void click(kind));
     buttons.set(kind, button);
     group.append(button);
