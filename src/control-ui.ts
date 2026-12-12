@@ -71,7 +71,7 @@ export default defineControlUiPlugin({
           if (job?.kind === kind) await follow(context, job, changed);
         },
       });
-    register("file", "upload", "Upload large file");
+    register("file", "upload", "Upload file");
     register("folder", "upload-folder", "Upload folder");
     const drop = installDropZone(host);
     const newChat = installNewChat(host);

@@ -8,7 +8,7 @@ const socks = new Set(); const proxy = net.createServer((c) => { const u = net.c
 const ctx = await chromium.launchPersistentContext(W + "/brave-new", { executablePath: "/opt/brave.com/brave/brave", headless: true, viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2, colorScheme: "dark" });
 const p = ctx.pages()[0]; p.on("pageerror", (e) => console.log("[pageerror]", e.message.slice(0, 200)));
 const base = "http://127.0.0.1:18996";
-const btn = { file: p.getByRole("button", { name: "Upload large file" }), folder: p.getByRole("button", { name: "Upload folder" }) };
+const btn = { file: p.getByRole("button", { name: "Upload file" }), folder: p.getByRole("button", { name: "Upload folder" }) };
 const both = async () => { for (let i = 0; i < 60; i++) { if ((await btn.file.count()) === 1 && (await btn.folder.count()) === 1) return true; await p.waitForTimeout(250); } return false; };
 const box = p.locator("textarea.new-session-page__message"); const draft = () => box.inputValue(); const status = p.locator(".dropzone-status");
 const wait = async (test, ms = 90000) => { const s = Date.now(); while (Date.now() - s < ms) { if (await test()) return true; await p.waitForTimeout(100); } return false; };

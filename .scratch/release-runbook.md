@@ -107,3 +107,12 @@ Patch release: Ken's live-UI feedback — standard logos, standard popup, and th
 - **Standard upload logos:** the composer buttons keep the host's built-in icons (paperclip for files, folder for folders) instead of the custom mask overrides; the New Chat page buttons get the same lucide glyphs instead of a solid square. `src/icon.svg` / `src/folder.svg` are deleted.
 - **Standard popup dialog:** the drop progress band and rejection toast render with the host's standard `agent-chat__composer-status` / `-status-band` component — the same one the standard upload status uses; only the floating placement stays with the plugin.
 - **Folder drop fixed:** the real `FileEntry.file()` is callback-based and requires its success callback; the walk called it bare, so every real folder drop died with "1 argument required, but only 0 present" (the e2e fixtures mocked a zero-arg promise and hid it). `fileOf()` in `pure.ts` wraps the callback API, and the unit fixtures now mimic the real browser contract.
+
+## 8. Changelog — 0.4.3 (2026-12-12)
+
+Patch release: Ken's second live-UI round — the zip-drop error, the dead Cancel button, and the tooltip wording.
+
+### Dropzone 0.4.3
+- **"Illegal invocation" on dropped files:** `fileOf()` extracted `entry.file` from the entry and called it detached; Chrome's prototype methods need their receiver, so every file (zip or not) died on drop. The call now stays on the entry. Ken's guess was the zip; the zip was innocent.
+- **Dead Cancel button:** the host's `.btn` rules outrank the UA `[hidden]` rule, so a rejection toast showed both Cancel and Dismiss — and Cancel's handler only touches running uploads, so clicking it did nothing. `.dropzone-band .btn[hidden] { display: none; }` makes the bands honest: toast shows Dismiss only, progress band Cancel only.
+- **"Upload large file" → "Upload file":** the composer tooltip/label, the New Chat label, the over-cap message ("Zip it and use Upload file instead."), the README, and both browser-suite selectors.

@@ -2,7 +2,7 @@
   "id": "dropzone",
   "name": "Dropzone",
   "description": "Drag files and folders onto the chat, or use the upload buttons; saved to the agent workspace in small pieces.",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -27,9 +27,9 @@
     "onStartup": true
   },
   "controlUi": {
-    "entry": "dist/control-ui/45ecf1330770a204/index.js",
+    "entry": "dist/control-ui/b00f8d64d6cc5353/index.js",
     "styles": [
-      "dist/control-ui/45ecf1330770a204/index.css"
+      "dist/control-ui/b00f8d64d6cc5353/index.css"
     ]
   }
 }

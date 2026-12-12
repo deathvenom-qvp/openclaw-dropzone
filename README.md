@@ -1,7 +1,7 @@
 # Dropzone
 
 Drag files and whole folders onto the OpenClaw Control UI chat, or use the
-"Upload large file" / "Upload folder" composer buttons. The browser sends the
+"Upload file" / "Upload folder" composer buttons. The browser sends the
 data in pieces of up to 4 MB and the Gateway saves it in
 `<agent workspace>/uploads/`, then the path is added to the draft. Merged from
 **big-upload v0.3.0 by Ken**; the chunked-upload mechanism is the single

@@ -1,11 +1,10 @@
 // src/limits.ts
-var tooManyFiles = (count, max) => `The folder has ${count.toLocaleString("en-US")} ${count === 1 ? "file" : "files"}, over the ${max.toLocaleString("en-US")} limit. Zip it and use Upload large file instead.`;
+var tooManyFiles = (count, max) => `The folder has ${count.toLocaleString("en-US")} ${count === 1 ? "file" : "files"}, over the ${max.toLocaleString("en-US")} limit. Zip it and use Upload file instead.`;
 
 // src/pure.ts
 function fileOf(entry) {
-  const file = entry.file;
-  if (!file) return Promise.resolve(void 0);
-  return new Promise((resolve) => file((blob) => resolve(blob), () => resolve(void 0)));
+  if (!entry.file) return Promise.resolve(void 0);
+  return new Promise((resolve) => entry.file((blob) => resolve(blob), () => resolve(void 0)));
 }
 function readAll(reader) {
   return new Promise((resolve, reject) => {

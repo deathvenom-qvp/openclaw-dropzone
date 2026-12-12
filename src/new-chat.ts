@@ -14,7 +14,7 @@ const TOOLBAR = ".agent-chat__composer-lead";
 const INPUT = "textarea.new-session-page__message";
 const SEND = ".new-session-page__start-submit";
 
-const LABELS: Record<Kind, string> = { file: "Upload large file", folder: "Upload folder" };
+const LABELS: Record<Kind, string> = { file: "Upload file", folder: "Upload folder" };
 const KINDS = Object.keys(LABELS) as Kind[];
 
 /** The host's standard icons (lucide paperclip / folder), stroked like the host's. */

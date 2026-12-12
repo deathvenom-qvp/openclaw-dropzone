@@ -22,11 +22,12 @@ export type DirLike = {
   file?: (ok: (file: BlobLike & { name?: string }) => void, err?: (error: unknown) => void) => void;
 };
 
-/** Await the callback-based FileEntry.file() without inventing a second API. */
+/** Await the callback-based FileEntry.file() without inventing a second API.
+ *  The call stays on the entry (receiver and all): a detached method call
+ *  throws "Illegal invocation" in Chrome. */
 export function fileOf(entry: DirLike): Promise<(BlobLike & { name?: string }) | undefined> {
-  const file = entry.file;
-  if (!file) return Promise.resolve(undefined);
-  return new Promise((resolve) => file((blob) => resolve(blob), () => resolve(undefined)));
+  if (!entry.file) return Promise.resolve(undefined);
+  return new Promise((resolve) => entry.file!((blob) => resolve(blob), () => resolve(undefined)));
 }
 
 export type WalkedFile = { path: string; entry: DirLike };

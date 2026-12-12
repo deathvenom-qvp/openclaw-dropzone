@@ -92,6 +92,12 @@
 .dropzone-band.agent-chat__composer-status {
   width: min(560px, calc(100vw - 32px));
 }
+/* The host's .btn rules outrank the UA [hidden] rule; keep band buttons
+   honestly hidden (a rejection toast must show only Dismiss, a progress
+   band only Cancel). */
+.dropzone-band .btn[hidden] {
+  display: none;
+}
 .dropzone-toast {
   bottom: 64px;
 }

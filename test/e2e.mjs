@@ -9,7 +9,7 @@ const ctx = await chromium.launchPersistentContext(W + "/brave", { executablePat
 const p = ctx.pages()[0]; p.on("pageerror", (e) => console.log("[pageerror]", e.message.slice(0, 200)));
 let rpcSocket; p.on("websocket", (w) => { rpcSocket = w; });
 await p.goto("http://127.0.0.1:18996/chat/main#token=testtoken-local-only"); await p.waitForTimeout(9000);
-const btn = { file: p.getByRole("button", { name: "Upload large file" }).first(), folder: p.getByRole("button", { name: "Upload folder" }).first() };
+const btn = { file: p.getByRole("button", { name: "Upload file" }).first(), folder: p.getByRole("button", { name: "Upload folder" }).first() };
 check("both buttons", (await btn.file.count()) === 1 && (await btn.folder.count()) === 1);
 check("default add-files control replaced", (await p.evaluate(() => [...document.querySelectorAll(".agent-chat__attach-menu")].filter((e) => e.offsetParent !== null).length)) === 0);
 const bb = await btn.file.boundingBox(); await p.screenshot({ path: W + "/buttons.png", clip: { x: bb.x - 50, y: bb.y - 45, width: 330, height: 85 } });
