@@ -10,7 +10,7 @@ const p = ctx.pages()[0]; p.on("pageerror", (e) => console.log("[pageerror]", e.
 const base = "http://127.0.0.1:18996";
 const btn = { file: p.getByRole("button", { name: "Upload large file" }), folder: p.getByRole("button", { name: "Upload folder" }) };
 const both = async () => { for (let i = 0; i < 60; i++) { if ((await btn.file.count()) === 1 && (await btn.folder.count()) === 1) return true; await p.waitForTimeout(250); } return false; };
-const box = p.locator("textarea.new-session-page__message"); const draft = () => box.inputValue(); const status = p.locator(".big-upload-status");
+const box = p.locator("textarea.new-session-page__message"); const draft = () => box.inputValue(); const status = p.locator(".dropzone-status");
 const wait = async (test, ms = 90000) => { const s = Date.now(); while (Date.now() - s < ms) { if (await test()) return true; await p.waitForTimeout(100); } return false; };
 const start = async (kind, name) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), btn[kind].click()]); await fc.setFiles(path.join(W, "files", name)); };
 const moving = () => wait(async () => / MB \((?!0%)\d+%\)/.test(await status.innerText().catch(() => "")), 20000);
@@ -46,7 +46,7 @@ await p.setViewportSize({ width: 390, height: 780 }); await p.waitForTimeout(800
 await p.setViewportSize({ width: 1200, height: 800 }); await p.waitForTimeout(500);
 
 await box.fill("please read"); await start("file", "single.bin"); await wait(async () => (await draft()).includes("Uploaded file:")); await box.press("Enter");
-check("sends with the path", await wait(async () => !(await onNew()) && (await p.evaluate(() => document.body.innerText)).includes("single (2).bin"), 20000), p.url()); const opened = await wait(() => /\/chat\//.test(p.url()), 30000); await p.waitForTimeout(3000); check("one pair of buttons in the new chat", opened && (await both()) && (await p.locator(".big-upload-new-chat").count()) === 0 && (await p.evaluate(() => document.body.innerText)).includes("single (2).bin"), `${p.url()} ${await btn.file.count()} ${await btn.folder.count()}`); await p.screenshot({ path: W + "/new-sent.png" });
+check("sends with the path", await wait(async () => !(await onNew()) && (await p.evaluate(() => document.body.innerText)).includes("single (2).bin"), 20000), p.url()); const opened = await wait(() => /\/chat\//.test(p.url()), 30000); await p.waitForTimeout(3000); check("one pair of buttons in the new chat", opened && (await both()) && (await p.locator(".dropzone-new-chat").count()) === 0 && (await p.evaluate(() => document.body.innerText)).includes("single (2).bin"), `${p.url()} ${await btn.file.count()} ${await btn.folder.count()}`); await p.screenshot({ path: W + "/new-sent.png" });
 check("nothing left over", !ls().some((n) => n.startsWith(".")), JSON.stringify(ls()));
 await ctx.close(); proxy.close(); for (const c of socks) c.destroy(); fs.rmSync(up, { recursive: true, force: true });
 console.log(failed ? `${failed} FAILED` : "ALL PASSED"); process.exit(failed ? 1 : 0);

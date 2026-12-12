@@ -14,3 +14,4 @@ for n in range(3): put(f"medium/{n}.bin", os.urandom(60 * 1048576))
 for n in range(3): put(f"toobig/{n}.bin", b""); os.truncate(f"{root}/toobig/{n}.bin", 90 * 1048576)
 for n in range(10001): put(f"toomany/{n // 500}/{n}")
 put("single.bin", os.urandom(30 * 1048576 + 7))
+put("huge.bin"); os.truncate(f"{root}/huge.bin", 260 * 1048576) # over the 250 MB test cap

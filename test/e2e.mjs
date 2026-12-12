@@ -11,6 +11,7 @@ let rpcSocket; p.on("websocket", (w) => { rpcSocket = w; });
 await p.goto("http://127.0.0.1:18996/chat/main#token=testtoken-local-only"); await p.waitForTimeout(9000);
 const btn = { file: p.getByRole("button", { name: "Upload large file" }).first(), folder: p.getByRole("button", { name: "Upload folder" }).first() };
 check("both buttons", (await btn.file.count()) === 1 && (await btn.folder.count()) === 1);
+check("default add-files control replaced", (await p.evaluate(() => [...document.querySelectorAll(".agent-chat__attach-menu")].filter((e) => e.offsetParent !== null).length)) === 0);
 const bb = await btn.file.boundingBox(); await p.screenshot({ path: W + "/buttons.png", clip: { x: bb.x - 50, y: bb.y - 45, width: 330, height: 85 } });
 const box = p.locator("textarea, [contenteditable=true]").first(); const draft = () => box.evaluate((e) => e.value ?? e.innerText); const body = () => p.evaluate(() => document.body.innerText);
 const start = async (kind, name) => { await box.fill("look at this"); const [fc] = await Promise.all([p.waitForEvent("filechooser"), btn[kind].click()]); await fc.setFiles(path.join(W, "files", name)); return Date.now(); };
@@ -28,6 +29,27 @@ check("cancel removes partial folder", during.length === 1 && !ls().some((n) => 
 s = await start("folder", "medium"); await moving(); const cut = socks.size; for (const c of socks) c.destroy(); let d = await done(s);
 check("resumes after dropped connection", d.includes("Uploaded folder:"), `cut ${cut}, ${((Date.now() - s) / 1000).toFixed(1)}s ${JSON.stringify(d.slice(0, 160))}`); if (d.includes("Uploaded")) { const r = same(W + "/files/medium", up + "/medium"); check("  contents identical", r.ok, r.note); }
 s = await start("file", "single.bin"); d = await done(s); check("single file still works", d.includes("Uploaded file: " + up + "/single.bin") && fs.readFileSync(W + "/files/single.bin").equals(fs.readFileSync(up + "/single.bin")), JSON.stringify(d));
+// Drag anywhere: overlay on dragenter, dropped files ride the same pipeline.
+const drag = (kind, list) => p.evaluate(({ kind, list }) => {
+  const dt = new DataTransfer();
+  for (const [name, text] of list) dt.items.add(new File([text], name));
+  window.dispatchEvent(new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer: dt }));
+}, { kind, list });
+await drag("dragenter", [["dropped.txt", "hello drop"]]);
+check("overlay shows while dragging", await p.evaluate(() => document.querySelector(".dropzone-overlay")?.hidden === false));
+await drag("dragleave", [["dropped.txt", "hello drop"]]);
+check("overlay hides again", await p.evaluate(() => document.querySelector(".dropzone-overlay")?.hidden === true));
+await drag("drop", [["dropped.txt", "hello drop"], ["second.txt", "x"]]);
+let droppedDraft = "";
+for (let i = 0; i < 300; i++) { droppedDraft = await draft(); if (/second\.txt/.test(droppedDraft) && /dropped\.txt/.test(droppedDraft)) break; await p.waitForTimeout(200); }
+check("dropped files land in the draft", droppedDraft.includes("Uploaded file: " + up + "/dropped.txt") && droppedDraft.includes("Uploaded file: " + up + "/second.txt"), JSON.stringify(droppedDraft.slice(-200)));
+check("  contents identical", fs.readFileSync(up + "/dropped.txt", "utf8") === "hello drop" && fs.readFileSync(up + "/second.txt", "utf8") === "x");
+await p.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File([new ArrayBuffer(260 * 1048576)], "huge.bin")); window.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt })); });
+let toastText = "";
+for (let i = 0; i < 150; i++) { toastText = await p.evaluate(() => document.querySelector(".dropzone-toast")?.hidden === false ? document.querySelector(".dropzone-toast").innerText : ""); if (toastText) break; await p.waitForTimeout(200); }
+check("over-cap drop rejected by name", /huge\.bin/.test(toastText) && /250 MB limit/.test(toastText), JSON.stringify(toastText.slice(0, 160)));
+await p.locator(".dropzone-toast").getByRole("button", { name: "Dismiss" }).click(); await p.waitForTimeout(300);
+check("rejection toast dismissible", (await p.evaluate(() => document.querySelector(".dropzone-toast")?.hidden)) === true);
 check("nothing left over", !ls().some((n) => n.startsWith(".")), JSON.stringify(ls()));
 await ctx.close();
 // Hostile requests, straight at the plugin's handlers.
@@ -39,4 +61,6 @@ for (const size of [-1, 1.5, NaN, "9", undefined, 2 ** 60]) check("rejects size 
 check("sizes cannot cancel out", (await begin([{ path: "a", size: 5e6 }, { path: "b", size: -5e6 }])).ok === false); check("rejects duplicates", (await begin([{ path: "a", size: 1 }, { path: "a", size: 1 }])).ok === false); check("rejects empty list", (await begin([])).ok === false); check("rejects null entry", (await begin([null])).ok === false);
 let r = await begin([{ path: "..\\..\\w.txt", size: 2 }, { path: "Icon\r", size: 0 }], "../../up"); const id = r.id; await m.chunk({ id, offset: 0, data: Buffer.from("ab").toString("base64") }); const again = await m.chunk({ id, offset: 0, data: Buffer.from("ab").toString("base64") }); check("repeated chunk is harmless", again.ok && again.received === 2); r = await m.finish({ id }); check("backslash and control names stay inside", r.path === W + "/uws/uploads/up" && fs.readdirSync(r.path).sort().join() === ".._.._w.txt,Icon_", JSON.stringify(fs.readdirSync(r.path))); check("finish can be repeated", (await m.finish({ id })).path === r.path);
 r = await begin([{ path: "a", size: 1 }, { path: "a/b", size: 1 }], "clash"); const c = await m.chunk({ id: r.id, offset: 0, data: Buffer.from("ab").toString("base64") }); check("failed write cleans up", c.ok === false && !fs.readdirSync(W + "/uws/uploads").some((n) => n.startsWith(".")), c.error?.slice(0, 80));
+plugin.register({ pluginConfig: { maxFiles: 2 }, registerGatewayMethod: (n, h) => (m[n.split(".")[1]] = (params) => h({ params })), runtime: { config: { current: () => ({}) }, agent: { resolveAgentWorkspaceDir: () => W + "/uws" } } });
+check("rejects over maxFiles", (await begin([{ path: "a", size: 1 }, { path: "b", size: 1 }, { path: "c", size: 1 }])).ok === false); check("accepts at maxFiles", (await begin([{ path: "a", size: 1 }, { path: "b", size: 1 }])).ok === true);
 console.log(failed ? `${failed} FAILED` : "ALL PASSED"); process.exit(failed ? 1 : 0);
