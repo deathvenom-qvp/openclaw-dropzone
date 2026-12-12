@@ -22,8 +22,10 @@ pipeline for both the buttons and the drag gesture (ADR 0003).
   0003). The New Chat page has no plugin slot, so `src/new-chat.ts` adds the
   buttons to that page's toolbar by class name; after an OpenClaw update, run
   the tests — if those names changed, the buttons go missing there only.
-- Folders keep their structure and file names, dotfiles included. Browsers do
-  not report empty subfolders, so those are not created.
+- Folders keep their structure and file names. Dotfiles keep their dots at
+  the top level and inside folders; a name that is empty or all dots saves as
+  `upload`. Zero-byte files are accepted. Browsers do not report empty
+  subfolders, so those are not created.
 - A dropped connection or chat switch resumes when the chat is shown again,
   within 10 minutes. Reloading the page loses the upload.
 - Nothing is ever replaced; a repeat becomes `name (2)`.
