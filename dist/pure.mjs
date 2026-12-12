@@ -1,6 +1,6 @@
 // src/limits.ts
 var DEFAULT_MAX_FILES = 1e4;
-var tooManyFiles = (count, max) => `The folder has ${count.toLocaleString("en-US")} files, over the ${max.toLocaleString("en-US")} limit. Zip it and use Upload large file instead.`;
+var tooManyFiles = (count, max) => `The folder has ${count.toLocaleString("en-US")} ${count === 1 ? "file" : "files"}, over the ${max.toLocaleString("en-US")} limit. Zip it and use Upload large file instead.`;
 
 // src/pure.ts
 function readAll(reader) {

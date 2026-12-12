@@ -159,3 +159,10 @@ test("tooManyFiles: the cap message names both counts", () => {
   assert.ok(message.includes("10,000 limit"));
   assert.ok(message.includes("Zip it"));
 });
+
+test("tooManyFiles: singular grammar at the count=1 edge (QA probe E11)", () => {
+  const message = tooManyFiles(1, 0);
+  assert.ok(message.startsWith("The folder has 1 file,"), message);
+  assert.ok(!message.includes("1 files"), message);
+  assert.ok(message.includes("over the 0 limit"), message);
+});
