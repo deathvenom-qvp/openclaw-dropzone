@@ -11,7 +11,7 @@ export type Item = { path: string; size: number; blob: BlobLike };
 export type Picked = { kind: Kind; name: string; items: Item[] };
 
 /** An answer from the plugin, as opposed to a dropped connection worth retrying. */
-export class Refused extends Error {}
+class Refused extends Error {}
 
 /** The Gateway holds an upload for 10 idle minutes; retry a dropped connection that long. */
 const RETRY_MS = 10 * 60_000;

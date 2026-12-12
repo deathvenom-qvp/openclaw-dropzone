@@ -5,9 +5,7 @@
  * to dist/pure.mjs by build.mjs for those tests.
  */
 
-import { tooManyFiles } from "./limits.js";
-
-export { tooManyFiles, DEFAULT_MAX_FILES } from "./limits.js";
+export { tooManyFiles } from "./limits.js";
 
 export type Kind = "file" | "folder";
 

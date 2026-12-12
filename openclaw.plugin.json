@@ -27,9 +27,9 @@
     "onStartup": true
   },
   "controlUi": {
-    "entry": "dist/control-ui/37862d5ddf725a2a/index.js",
+    "entry": "dist/control-ui/e5931373be7a0fd6/index.js",
     "styles": [
-      "dist/control-ui/37862d5ddf725a2a/index.css"
+      "dist/control-ui/e5931373be7a0fd6/index.css"
     ]
   }
 }

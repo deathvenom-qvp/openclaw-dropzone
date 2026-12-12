@@ -9,9 +9,9 @@ pipeline for both the buttons and the drag gesture (ADR 0003).
 
 - **Drag anywhere:** dropping files or folders over the chat shows an overlay,
   walks folders recursively with no filtering (dotfiles and `node_modules`
-  included, symlink cycles guarded), and feeds the same chunked-upload
-  pipeline. An empty folder contributes nothing. The drop never sends by
-  itself.
+  included, symlink cycles guarded; folders deeper than 100 levels are not
+  walked), and feeds the same chunked-upload pipeline. An empty folder
+  contributes nothing. The drop never sends by itself.
 - **Caps:** `plugins.entries.dropzone.config.maxMb` (default 1024, range
   1–20480) applies to one file, or to a folder in total.
   `plugins.entries.dropzone.config.maxFiles` (default 10000) is the most files

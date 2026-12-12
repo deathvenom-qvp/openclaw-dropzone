@@ -111,10 +111,8 @@ export function installDropZone(host: ControlUiHost): () => void {
     toast.dismiss.hidden = false;
   };
 
-  const insert = (job: Job, saved: string) => {
-    const editor = findEditor();
-    return editor !== null && insertIntoDraft(editor, pathLine(job.kind, saved, job.ends.length, job.data.size));
-  };
+  const insert = (job: Job, editor: HTMLTextAreaElement | null, saved: string) =>
+    editor !== null && insertIntoDraft(editor, pathLine(job.kind, saved, job.ends.length, job.data.size));
 
   const process = async () => {
     if (running) return;
@@ -130,8 +128,12 @@ export function installDropZone(host: ControlUiHost): () => void {
         renderProgress();
         const saved = await send(host, job, combined, renderProgress);
         current = undefined;
+        renderProgress(); // The band must not linger on "Uploading … 100%" during the wait.
+        // Pin the editor now: a navigation during the wait must not deliver
+        // the path line to another page's composer.
+        const editor = findEditor();
         // The page may be busy; deliver the path once the editor can take text.
-        while (!insert(job, saved)) {
+        while (!insert(job, editor, saved)) {
           await new Promise((done) => setTimeout(done, 400));
           combined.throwIfAborted();
         }
