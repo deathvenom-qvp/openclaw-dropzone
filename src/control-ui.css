@@ -1,0 +1,44 @@
+/* Composer actions only accept built-in icon names, so draw these here.
+   While an upload runs (aria-pressed="true") the host's stop square stays. */
+.agent-chat__composer-action:is([aria-label="Upload large file"], [aria-label="Upload folder"])[aria-pressed="false"] {
+  & svg {
+    display: none;
+  }
+  &::before {
+    content: "";
+    width: 21px;
+    height: 21px;
+    background: currentColor;
+    mask: var(--big-upload-icon) center / contain no-repeat;
+  }
+}
+.agent-chat__composer-action[aria-label="Upload large file"] {
+  --big-upload-icon: url("./icon.svg");
+}
+.agent-chat__composer-action[aria-label="Upload folder"] {
+  --big-upload-icon: url("./folder.svg");
+}
+/* The New Chat page, where new-chat.ts adds the buttons itself. */
+.big-upload-new-chat {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.big-upload-status {
+  margin-block-end: 6px;
+  &[hidden] {
+    display: none;
+  }
+  & strong {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & .agent-chat__composer-status-text {
+    flex: 1 1 auto;
+  }
+  & .btn {
+    flex: none;
+  }
+}

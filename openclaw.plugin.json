@@ -1,0 +1,28 @@
+{
+  "id": "big-upload",
+  "name": "Big Upload",
+  "description": "Upload large files and folders from webchat in small pieces.",
+  "version": "0.3.0",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "maxMb": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20480,
+        "default": 1024,
+        "description": "Largest file, or folder in total, accepted in MB."
+      }
+    }
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "controlUi": {
+    "entry": "dist/control-ui/dc405affe6556738/index.js",
+    "styles": [
+      "dist/control-ui/dc405affe6556738/index.css"
+    ]
+  }
+}

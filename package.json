@@ -1,0 +1,35 @@
+{
+  "name": "openclaw-plugin-big-upload",
+  "version": "0.3.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit && node build.mjs"
+  },
+  "files": [
+    "dist",
+    "openclaw.plugin.json",
+    "README.md",
+    "assets"
+  ],
+  "peerDependencies": {
+    "openclaw": ">=2026.12.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.5"
+    },
+    "build": {
+      "openclawVersion": "2026.12.5"
+    }
+  },
+  "description": "Upload large files and folders from OpenClaw webchat in small pieces."
+}
