@@ -53,5 +53,8 @@ Merge of big-upload v0.3.0 into Dropzone (CEO decisions, 2026-12-11/12).
 - Gateway methods are `dropzone.*`; config is `plugins.entries.dropzone.config`.
 - `src/pure.ts` holds the DOM-free logic (walk, caps messages, rejection toast
   text, draft/path formatting); `test/unit.mjs` covers it with ≥90% coverage.
-- big-upload stays installed on the Gateway until Ops round 2 removes it after
-  CEO acceptance; both plugins then show the same two buttons until then.
+- **Status (2026-12-12, CTO note at skeptic review):** big-upload was uninstalled
+  after proof-of-live (final build loaded, `plugins doctor` exit 0, gateway log
+  clean — runbook V5/V8), *before* CEO acceptance; the original plan retired it
+  after acceptance. Dropzone is the sole upload plugin. Rollback: reinstall from
+  `~/src/big-upload/package/` (0.3.0).
