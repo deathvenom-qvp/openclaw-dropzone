@@ -13,6 +13,9 @@ export type Picked = { kind: Kind; name: string; items: Item[] };
 /** An answer from the plugin, as opposed to a dropped connection worth retrying. */
 export class Refused extends Error {}
 
+/** The Gateway holds an upload for 10 idle minutes; retry a dropped connection that long. */
+const RETRY_MS = 10 * 60_000;
+
 export async function call(host: ControlUiHost, name: string, params: Record<string, unknown>): Promise<Reply> {
   const reply = (await host.request(`dropzone.${name}`, params)) as Reply;
   if (!reply.ok) throw new Refused(reply.error ?? "Upload failed");
@@ -91,26 +94,36 @@ function nextEnd(job: Job): number {
   return Math.min(job.sent + job.chunkBytes, lastFile, job.data.size);
 }
 
+/**
+ * One request with retries. A plugin answer (Refused) is final; anything else
+ * is a dropped connection worth asking again — the Gateway holds the upload
+ * for 10 idle minutes, so keep asking until the job's 10-minute budget is
+ * spent. `finish` rides the same loop: its Gateway-side `finished` map makes
+ * a repeated call return the saved path instead of failing the upload.
+ */
+async function retry<T>(job: Job, signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    signal.throwIfAborted();
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof Refused || Date.now() - job.startedAt > RETRY_MS) throw error;
+      await new Promise((done) => setTimeout(done, attempt * 1500));
+    }
+  }
+}
+
 export async function send(host: ControlUiHost, job: Job, signal: AbortSignal, progress: () => void): Promise<string> {
   while (job.sent < job.data.size) {
     const offset = job.sent;
     const end = nextEnd(job);
     const data = await toBase64(job.data.slice(offset, end));
-    for (let attempt = 1; ; attempt += 1) {
-      signal.throwIfAborted();
-      try {
-        await call(host, "chunk", { id: job.id, offset, data });
-        break;
-      } catch (error) {
-        if (error instanceof Refused || attempt === 6) throw error;
-        await new Promise((done) => setTimeout(done, attempt * 1500));
-      }
-    }
+    await retry(job, signal, () => call(host, "chunk", { id: job.id, offset, data }));
     job.sent = Math.max(job.sent, end);
     signal.throwIfAborted();
     progress();
   }
-  return (await call(host, "finish", { id: job.id })).path!;
+  return (await retry(job, signal, () => call(host, "finish", { id: job.id }))).path!;
 }
 
 const count = (job: Job) => (job.kind === "folder" ? countFiles(job.ends.length) : "");

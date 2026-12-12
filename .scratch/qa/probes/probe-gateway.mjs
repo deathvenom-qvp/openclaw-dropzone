@@ -112,8 +112,8 @@ const sameTree = (a, b) => {
 
   register({ maxFiles: 0 });
   const zero = await m.begin({ name: "one", files: [{ path: "a", size: 1 }], agentId: "main" });
-  check("3h maxFiles 0 rejects even one file ('1 files' grammar edge)",
-    zero.ok === false && zero.error.startsWith("The folder has 1 files, over the 0 limit."), zero.error);
+  check("3h maxFiles 0 rejects even one file ('1 file' singular grammar, QA finding A)",
+    zero.ok === false && zero.error.startsWith("The folder has 1 file, over the 0 limit."), zero.error);
 }
 
 // --- flow 4: over-cap by size (maxMb) ------------------------------------------
@@ -362,8 +362,10 @@ const sameTree = (a, b) => {
   // Zero-byte single file and empty file list.
   register({});
   const empty = await m.begin({ name: "empty", size: 0, agentId: "main" });
-  check("6z zero-byte single file refused: 'The file is empty'",
-    empty.ok === false && empty.error === "The file is empty", empty.error);
+  check("6z zero-byte single file accepted (finding 3: one rule for files and folder members)", empty.ok === true, empty.error);
+  const ef = await m.finish({ id: empty.id });
+  check("6z2 finish saves it as an empty file (the part is created in finish, not by a chunk)",
+    ef.ok === true && ef.path.endsWith("/empty") && fs.statSync(ef.path).size === 0, ef.error ?? ef.path);
   const nofiles = await m.begin({ name: "nofiles", files: [], agentId: "main" });
   check("6aa empty file list refused: 'The folder has no files'",
     nofiles.ok === false && nofiles.error === "The folder has no files", nofiles.error);

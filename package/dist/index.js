@@ -157,7 +157,7 @@ var index_default = definePluginEntry({
       const folder = params.files !== void 0;
       const entries = folder ? readEntries(params.files, maxFileCount) : [{ path: "", size: params.size, start: 0 }];
       const size = entries.reduce((total, entry) => total + entry.size, 0);
-      if (!folder && (!Number.isSafeInteger(size) || size < 1)) throw new Error("The file is empty");
+      if (!folder && (!Number.isSafeInteger(size) || size < 0)) throw new Error("The file is empty");
       if (size > maxBytes) {
         throw new Error(`The ${folder ? "folder" : "file"} is ${Math.ceil(size / 1048576)} MB, over the ${maxBytes / 1048576} MB limit`);
       }
@@ -229,13 +229,11 @@ var index_default = definePluginEntry({
       return exclusive(upload, async () => {
         lookup(params);
         if (upload.received !== upload.size) throw new Error("The upload is incomplete");
-        if (upload.folder) {
-          try {
-            await parallel(upload.entries.filter((entry) => entry.size === 0), (entry) => writeEntry(upload, entry, 0, new Uint8Array()));
-          } catch (error) {
-            await discard(id);
-            throw error;
-          }
+        try {
+          await parallel(upload.entries.filter((entry) => entry.size === 0), (entry) => writeEntry(upload, entry, 0, new Uint8Array()));
+        } catch (error) {
+          await discard(id);
+          throw error;
         }
         const target = await publish(upload);
         uploads.delete(id);

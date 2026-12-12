@@ -224,8 +224,8 @@ const chain = (n) => {
     pathLine("folder", "/ws/uploads/x") === "Uploaded folder: /ws/uploads/x");
   check("E10 pathLine file never counts", pathLine("file", "/ws/uploads/a.bin", 3, 9) === "Uploaded file: /ws/uploads/a.bin");
 
-  check("E11 tooManyFiles(1, 0): '1 files' — no singular handling (vs countFiles)",
-    tooManyFiles(1, 0) === "The folder has 1 files, over the 0 limit. Zip it and use Upload large file instead.", tooManyFiles(1, 0));
+  check("E11 tooManyFiles(1, 0): singular '1 file' at the count=1 edge (QA finding A, fixed in b3f3d49)",
+    tooManyFiles(1, 0) === "The folder has 1 file, over the 0 limit. Zip it and use Upload large file instead.", tooManyFiles(1, 0));
 
   // index fallback: items.item(i) missing but items[i] present.
   const items = [{ webkitGetAsEntry: () => fileEntry("idx.txt", 4) }];
