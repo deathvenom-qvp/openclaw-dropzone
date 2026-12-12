@@ -32,23 +32,28 @@ type Upload = {
   idle?: NodeJS.Timeout;
 };
 
-/** Keep the original name readable, but safe as a single path segment on SMB shares. */
-export function safeName(input: string): string {
-  const base = (input.split(/[\\/]/u).pop() ?? "")
-    .replace(/[\u0000-\u001f\u007f<>:"|?*\[\]`]/gu, "_")
-    .replace(/^\.+/u, "")
-    .replace(/[. ]+$/u, "");
+/**
+ * The characters a path segment cannot carry: control chars, backslash, and
+ * the names SMB shares reject. One named scrub for the upload's own name and
+ * every member of a dropped folder (audit findings 4–5), so the rule never
+ * depends on where a file arrived from or which filesystem it lands on.
+ */
+const segmentScrub = /[\u0000-\u001f\u007f\\<>:"|?*\[\]`]/gu;
+
+/** Keep the original name readable, but safe as a single path segment on SMB shares. Dotfiles keep their dots; an empty or all-dot name becomes "upload". */
+function safeName(input: string): string {
+  const base = (input.split(/[\\/]/u).pop() ?? "").replace(segmentScrub, "_").replace(/[. ]+$/u, "");
   const ext = path.extname(base).slice(0, 20);
   const stem = Array.from(base.slice(0, base.length - path.extname(base).length)).slice(0, 60).join("");
   return `${stem || "upload"}${ext}`;
 }
 
-/** Check a path inside an uploaded folder. Names stay as they are, dotfiles included. */
-export function safeRelativePath(input: unknown): string {
+/** Check a path inside an uploaded folder. Members get the same segment scrub; dotfiles keep their dots. */
+function safeRelativePath(input: unknown): string {
   const parts = typeof input === "string" ? input.split("/") : [];
   const bad = (part: string) => part === "" || part === "." || part === ".." || Buffer.byteLength(part) > 255;
   if (parts.length === 0 || parts.some(bad)) throw new Error(`The folder has a file name that cannot be saved: ${String(input).slice(0, 200)}`);
-  return parts.map((part) => part.replace(/[\u0000-\u001f\u007f\\]/gu, "_")).join("/");
+  return parts.map((part) => part.replace(segmentScrub, "_")).join("/");
 }
 
 function readEntries(files: unknown, maxFileCount: number): Entry[] {
@@ -262,21 +267,23 @@ export default definePluginEntry({
       const { id, upload } = lookup(params);
       return exclusive(upload, async () => {
         lookup(params);
-        if (upload.received !== upload.size) throw new Error("The upload is incomplete");
-        // Zero-byte files get no chunk, so their part does not exist yet:
-        // folder members and, for a zero-byte single file, the file itself.
         try {
+          if (upload.received !== upload.size) throw new Error("The upload is incomplete");
+          // Zero-byte files get no chunk, so their part does not exist yet:
+          // folder members and, for a zero-byte single file, the file itself.
           await parallel(upload.entries.filter((entry) => entry.size === 0), (entry) => writeEntry(upload, entry, 0, new Uint8Array()));
+          const target = await publish(upload);
+          uploads.delete(id);
+          clearTimeout(upload.idle);
+          finished.set(id, target);
+          setTimeout(() => finished.delete(id), IDLE_MS).unref();
+          return { path: target };
         } catch (error) {
+          // Symmetry with chunk: a failed finish discards the upload instead
+          // of holding a MAX_ACTIVE slot until the idle timer evicts it.
           await discard(id);
           throw error;
         }
-        const target = await publish(upload);
-        uploads.delete(id);
-        clearTimeout(upload.idle);
-        finished.set(id, target);
-        setTimeout(() => finished.delete(id), IDLE_MS).unref();
-        return { path: target };
       });
     });
 

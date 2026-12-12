@@ -206,12 +206,13 @@ const sameTree = (a, b) => {
   const g3 = await uploadFile("x.txt", Buffer.from("3"));
   check("5g third 'x.txt' becomes 'x (3).txt'", g3.path.endsWith("/x (3).txt"), g3.path);
 
-  // 5h dotfile names converge through safeName: ".env" and "env" share a stem.
+  // 5h top-level dotfiles keep their dot (audit finding 5): ".env" and "env"
+  // are distinct names now — no collision, no "(2)".
   register({});
   const h1 = await uploadFile(".env", Buffer.from("A=1"));
   const h2 = await uploadFile("env", Buffer.from("A=2"));
-  check("5h '.env' saves as 'env'; a later 'env' gets 'env (2)'",
-    h1.path.endsWith("/env") && h2.path.endsWith("/env (2)"), `${h1.path} | ${h2.path}`);
+  check("5h '.env' saves as '.env' and 'env' stays 'env' — no collision",
+    h1.path.endsWith("/.env") && h2.path.endsWith("/env") && !ls().some((n) => n.includes("(")), `${h1.path} | ${h2.path}`);
 
   // 5i safeName battery — each upload in its own workspace so mapping is exact.
   const cases = [
@@ -290,11 +291,14 @@ const sameTree = (a, b) => {
   check("6i chunk past the end refused", past.ok === false && past.error === "Chunk is out of order", past.error);
   const zeroChunk = await m.chunk({ id: b2.id, offset: 4, data: "" });
   check("6j zero-byte chunk refused", zeroChunk.ok === false && zeroChunk.error === "Chunk is out of order", zeroChunk.error);
+  const neg = await m.chunk({ id: b2.id, offset: -1, data: b64(Buffer.from("x")) });
+  check("6l negative offset refused", neg.ok === false && neg.error === "Chunk is out of order", neg.error);
   const early = await m.finish({ id: b2.id });
   check("6k finish before all bytes: 'The upload is incomplete'",
     early.ok === false && early.error === "The upload is incomplete", early.error);
-  const neg = await m.chunk({ id: b2.id, offset: -1, data: b64(Buffer.from("x")) });
-  check("6l negative offset refused", neg.ok === false && neg.error === "Chunk is out of order", neg.error);
+  const zombie = await m.chunk({ id: b2.id, offset: 0, data: b64(Buffer.from("aaaa")) });
+  check("6k2 a failed finish discards the upload — no zombie holding a slot (finding 6)",
+    zombie.ok === false && /expired or was cancelled/.test(zombie.error), zombie.error);
   await m.cancel({ id: b2.id });
 
   // Expired / cancelled uploads.
@@ -318,7 +322,7 @@ const sameTree = (a, b) => {
   check("6q four concurrent uploads accepted", ids.every(Boolean));
   const fifth = await m.begin({ name: "par4", size: 1, agentId: "main" });
   check("6r fifth concurrent upload refused", fifth.ok === false && fifth.error === "Too many uploads are running. Try again shortly.", fifth.error);
-  await m.chunk({ id: ids[0], offset: 0, data: b64(Buffer.from("A")) }); // complete it; an incomplete finish leaves the slot taken
+  await m.chunk({ id: ids[0], offset: 0, data: b64(Buffer.from("A")) }); // complete it; a failed finish discards too (finding 6)
   await m.finish({ id: ids[0] });
   const sixth = await m.begin({ name: "par5", size: 1, agentId: "main" });
   check("6s freeing a slot lets the next begin through", sixth.ok === true, sixth.error);

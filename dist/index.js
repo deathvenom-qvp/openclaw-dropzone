@@ -16,8 +16,9 @@ var DEFAULT_MAX_MB = 1024;
 var MAX_ACTIVE = 4;
 var IDLE_MS = 10 * 6e4;
 var STALE_PART_MS = 24 * 60 * 6e4;
+var segmentScrub = /[\u0000-\u001f\u007f\\<>:"|?*\[\]`]/gu;
 function safeName(input) {
-  const base = (input.split(/[\\/]/u).pop() ?? "").replace(/[\u0000-\u001f\u007f<>:"|?*\[\]`]/gu, "_").replace(/^\.+/u, "").replace(/[. ]+$/u, "");
+  const base = (input.split(/[\\/]/u).pop() ?? "").replace(segmentScrub, "_").replace(/[. ]+$/u, "");
   const ext = path.extname(base).slice(0, 20);
   const stem = Array.from(base.slice(0, base.length - path.extname(base).length)).slice(0, 60).join("");
   return `${stem || "upload"}${ext}`;
@@ -26,7 +27,7 @@ function safeRelativePath(input) {
   const parts = typeof input === "string" ? input.split("/") : [];
   const bad = (part) => part === "" || part === "." || part === ".." || Buffer.byteLength(part) > 255;
   if (parts.length === 0 || parts.some(bad)) throw new Error(`The folder has a file name that cannot be saved: ${String(input).slice(0, 200)}`);
-  return parts.map((part) => part.replace(/[\u0000-\u001f\u007f\\]/gu, "_")).join("/");
+  return parts.map((part) => part.replace(segmentScrub, "_")).join("/");
 }
 function readEntries(files, maxFileCount) {
   if (!Array.isArray(files) || files.length === 0) throw new Error("The folder has no files");
@@ -228,19 +229,19 @@ var index_default = definePluginEntry({
       const { id, upload } = lookup(params);
       return exclusive(upload, async () => {
         lookup(params);
-        if (upload.received !== upload.size) throw new Error("The upload is incomplete");
         try {
+          if (upload.received !== upload.size) throw new Error("The upload is incomplete");
           await parallel(upload.entries.filter((entry) => entry.size === 0), (entry) => writeEntry(upload, entry, 0, new Uint8Array()));
+          const target = await publish(upload);
+          uploads.delete(id);
+          clearTimeout(upload.idle);
+          finished.set(id, target);
+          setTimeout(() => finished.delete(id), IDLE_MS).unref();
+          return { path: target };
         } catch (error) {
           await discard(id);
           throw error;
         }
-        const target = await publish(upload);
-        uploads.delete(id);
-        clearTimeout(upload.idle);
-        finished.set(id, target);
-        setTimeout(() => finished.delete(id), IDLE_MS).unref();
-        return { path: target };
       });
     });
     method("cancel", async (params) => {
@@ -251,7 +252,5 @@ var index_default = definePluginEntry({
   }
 });
 export {
-  index_default as default,
-  safeName,
-  safeRelativePath
+  index_default as default
 };

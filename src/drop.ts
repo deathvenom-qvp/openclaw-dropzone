@@ -32,8 +32,13 @@ function band(className: string): Band {
   return { root, title, detail, cancel, dismiss };
 }
 
-/** The chat editor of either page, as a textarea or a contenteditable element. */
-export function findEditor(): HTMLTextAreaElement | HTMLElement | null {
+/**
+ * The chat editor of either page. Only the textarea is supported today; the
+ * untested contenteditable branch was deleted together with its off-by-one
+ * trailing-newline math (audit finding 7) — re-add it with a test when the
+ * host swaps editors.
+ */
+export function findEditor(): HTMLTextAreaElement | null {
   const roots = [
     document.querySelector(".agent-chat__composer-footer"),
     document.querySelector(".new-session-page__composer"),
@@ -43,8 +48,6 @@ export function findEditor(): HTMLTextAreaElement | HTMLElement | null {
     if (!root) continue;
     const area = root instanceof HTMLTextAreaElement ? root : root.querySelector("textarea");
     if (area instanceof HTMLTextAreaElement && !area.disabled && !area.readOnly) return area;
-    const editable = root.querySelector<HTMLElement>('[contenteditable="true"]');
-    if (editable) return editable;
   }
   return null;
 }
@@ -53,26 +56,12 @@ export function findEditor(): HTMLTextAreaElement | HTMLElement | null {
  * Append `line` to the draft the way a paste would, so the host records it and
  * undo can take it back. Returns false when the editor cannot take text yet.
  */
-export function insertIntoDraft(editor: HTMLTextAreaElement | HTMLElement, line: string): boolean {
-  const current = editor instanceof HTMLTextAreaElement ? editor.value : editor.innerText ?? "";
-  const kept = current.trimEnd().length;
-  const added = withPath(current, line).slice(kept);
+export function insertIntoDraft(editor: HTMLTextAreaElement, line: string): boolean {
+  const kept = editor.value.trimEnd().length;
+  const added = withPath(editor.value, line).slice(kept);
   if (!added) return false;
-  if (editor instanceof HTMLTextAreaElement) {
-    editor.setSelectionRange(kept, editor.value.length);
-    editor.setRangeText(added, kept, editor.value.length, "end");
-  } else {
-    const selection = window.getSelection();
-    if (selection) {
-      const range = document.createRange();
-      range.selectNodeContents(editor);
-      range.collapse(false);
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
-    editor.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType: "insertFromPaste", data: added }));
-    if (!document.execCommand("insertText", false, added)) editor.append(document.createTextNode(added));
-  }
+  editor.setSelectionRange(kept, editor.value.length);
+  editor.setRangeText(added, kept, editor.value.length, "end");
   editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste", data: added }));
   return true;
 }
