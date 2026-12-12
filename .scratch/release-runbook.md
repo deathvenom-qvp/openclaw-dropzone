@@ -1,0 +1,82 @@
+# Dropzone 0.4.0 — Release Runbook
+
+**Date:** 2026-12-12 (EST) · **Released state:** `cf69856` (tree clean) · **Install:** `~/.openclaw/extensions/dropzone` (global path), control-ui hash `10c1f0976f87e146`
+
+---
+
+## 1. Versioning note
+
+**0.4.0** is the merge release: Dropzone (drag-anywhere + upload buttons, chunked save pipeline) merged with **big-upload 0.3.0** (vendored as the starting tree at `83afbfb`). One plugin replaces both.
+
+Decision trail (read in order):
+
+- `.scratch/adr/0001-feature-plugin-composer-integration.md` — feature-plugin form; composer integration approach.
+- `.scratch/adr/0002-recursive-walk-no-filtering-via-attachment-pipeline.md` — folders walk recursively, unfiltered, through the attachment pipeline.
+- `.scratch/adr/0003-merge-big-upload-single-chunked-pipeline.md` — merge plan, hook choice, supersessions (big-upload 0.3.0 retired/uninstalled).
+
+Version lineage: big-upload 0.3.0 (vendored) → dropzone 0.4.0. Next feature bump: 0.5.0; patch fixes keep 0.4.x.
+
+## 2. Install steps
+
+```bash
+export PATH="$HOME/.nvm/versions/node/v26.14.0/bin:$PATH"
+cd <repo>/dropzone
+
+# 1. Build (type-check + esbuild; emits dist/ and content-hashed control-ui dir, repoints manifest)
+npm install            # only if node_modules/lock is stale
+npm run build          # exit 0
+
+# 2. Stage → package/ (dist, openclaw.plugin.json, README.md, assets)
+
+# 3. Install into the global extensions root
+rsync -a --delete package/ ~/.openclaw/extensions/dropzone/
+
+# 4. Restart the gateway so the new build loads
+openclaw gateway restart   # (or service-level restart per host convention)
+```
+
+The control-ui path is content-hashed (`dist/control-ui/<sha256(js‖css)[0:16]>`); `build.mjs` repoints `openclaw.plugin.json` at it, so manifest and dist always agree after a build. Never hand-edit the hash.
+
+## 3. Verification steps (PASS/FAIL from the real 2026-12-12 history)
+
+| # | Check | Command / evidence | Result |
+|---|-------|--------------------|--------|
+| V1 | Full suite green on the exact release tree | fix-worker run on `cf69856`: unit **18/18**, `bash test/run.sh` **exit 0** (new-chat ALL PASSED, e2e **71 PASS + ALL PASSED**), coverage `dist/pure.mjs` **100% line / 94.29% branch / 100% funcs** | **PASS** |
+| V2 | Engineering skeptic | PASS over git history (`20b400e..cf69856`, 12 commits; merge + QA fixes accounted for) | **PASS** |
+| V3 | QA skeptic | `.scratch/qa/skeptic-verdict.md` — verdict **PASS**; 2 Low findings (A: `tooManyFiles` singular grammar; B: unhandled walk-error drop) both fixed in `b3f3d49` and `a23d466` with tests/e2e proof; probes 37+70 checks green | **PASS** |
+| V4 | Install synced to final build | `diff -rq package/dist ~/.openclaw/extensions/dropzone/dist` + manifest diff → **identical**; `openclaw plugins list` shows Dropzone **enabled 0.4.0** from `global:dropzone/dist/index.js` (exit 0) | **PASS** |
+| V5 | big-upload retired | `openclaw plugins list \| grep -i big-upload` → **no match** (grep exit 1); plugin uninstalled, stays gone | **PASS** |
+| V6 | Plugin loads without errors | `openclaw plugins doctor` → exit 0, "discovery, module loading, compatibility, and configuration checks passed" | **PASS** |
+| V7 | Gateway log clean since latest restart | Latest restart = log line 19115 (`http server listening (23 plugins: … dropzone …)`, 2026-12-12T10:59Z). Since then: dropzone entries = 4, **all INFO**; **0 WARN/ERROR** for dropzone. (9 ERROR lines exist, all unrelated: other sessions' tool-id fumbling + claude-cli weekly-limit failover.) | **PASS** |
+| V8 | Manifest ↔ dist agreement on disk | `openclaw.plugin.json` → `dist/control-ui/10c1f0976f87e146/index.js` (+ `index.css`); both files present; recomputed content hash from installed files = `10c1f0976f87e146` — exact match | **PASS** |
+
+Re-verify cheaply after any redeploy: V4–V8 only (the suite need not re-run if the tree is unchanged).
+
+## 4. Rollback
+
+big-upload 0.3.0 is retired but recoverable from `~/src/big-upload/package/`:
+
+```bash
+export PATH="$HOME/.nvm/versions/node/v26.14.0/bin:$PATH"
+# 1. Remove dropzone, reinstall big-upload from its staged package
+rsync -a --delete ~/src/big-upload/package/ ~/.openclaw/extensions/big-upload/
+rm -rf ~/.openclaw/extensions/dropzone        # or: openclaw plugins uninstall dropzone
+# 2. Restart and confirm
+openclaw gateway restart
+openclaw plugins list   # expect: big-upload enabled 0.3.0, dropzone absent
+```
+
+No data migration is needed either way: both plugins write into the agent workspace upload area via the same attachment pipeline; in-flight chunks are name-keyed and resume-safe (see ADR 0003).
+
+## 5. Changelog — 0.4.0 (2026-12-12)
+
+### Dropzone 0.4.0
+- **Merged big-upload 0.3.0 into Dropzone** — single plugin, single chunked save pipeline (ADR 0003); big-upload uninstalled.
+- **Drag files and folders anywhere onto the chat** — recursive, unfiltered folder walk via the attachment pipeline (ADR 0002); window-level drop listener with rejection-toast error handling.
+- **Upload buttons preserved** from big-upload; attach menu replaced by the drop-zone UX via CSS patch (ADR 0001, CEO decisions 1–6).
+- **Caps with clear rejections:** `maxMb` (default 1024, max 20480) and `maxFiles` (default 10000, max 100000) per drop/upload; singular/plural grammar fixed at the count=1 edge.
+- **Resume + housekeeping:** stale-part cleanup, MAX_ACTIVE concurrency bound, collision-safe naming.
+- **Quality:** unit 18/18; e2e 71 PASS; `dist/pure.mjs` 100% line / 94.29% branch / 100% funcs; QA + engineering skeptics PASS; 2 QA Low findings fixed in-release.
+
+### Superseded
+- big-upload 0.3.0 (retired; rollback path above).
