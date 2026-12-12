@@ -10,9 +10,9 @@
 
 Decision trail (read in order):
 
-- `.scratch/adr/0001-feature-plugin-composer-integration.md` — feature-plugin form; composer integration approach.
-- `.scratch/adr/0002-recursive-walk-no-filtering-via-attachment-pipeline.md` — folders walk recursively, unfiltered, through the attachment pipeline.
-- `.scratch/adr/0003-merge-big-upload-single-chunked-pipeline.md` — merge plan, hook choice, supersessions (big-upload 0.3.0 retired/uninstalled).
+- `docs/adr/0001-feature-plugin-composer-integration.md` — feature-plugin form; composer integration approach.
+- `docs/adr/0002-recursive-walk-no-filtering-via-attachment-pipeline.md` — folders walk recursively, unfiltered, through the attachment pipeline.
+- `docs/adr/0003-merge-big-upload-single-chunked-pipeline.md` — merge plan, hook choice, supersessions (big-upload 0.3.0 retired/uninstalled).
 
 Version lineage: big-upload 0.3.0 (vendored) → dropzone 0.4.0. Next feature bump: 0.5.0; patch fixes keep 0.4.x.
 
@@ -83,7 +83,7 @@ No data migration is needed either way: both plugins write into the agent worksp
 
 ## 6. Changelog — 0.4.1 (2026-12-12)
 
-Patch release: all eleven findings of the ponytail audit (`.scratch/ponytail-audit.md`) fixed.
+Patch release: all eleven findings of the ponytail audit (docs/AUDIT.md) fixed.
 
 ### Dropzone 0.4.1
 - **Retry trio (findings 1–3):** `finish` now retries inside `send`'s retry block like `chunk` — a lost reply no longer fails an upload the Gateway already saved (a repeated finish returns the saved path); the retry budget becomes time-based (keep retrying until 10 minutes elapse, or a plugin `Refused`), so a 2-minute outage stays resumable like the README promises; zero-byte single files are accepted (`begin` takes `size < 0` as the only file rejection, `finish` creates the empty part).

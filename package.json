@@ -2,7 +2,6 @@
   "name": "openclaw-plugin-dropzone",
   "version": "0.4.3",
   "type": "module",
-  "private": true,
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit && node build.mjs",
     "test": "node --test --experimental-test-coverage test/unit.mjs"
@@ -32,5 +31,8 @@
       "openclawVersion": "2026.12.8"
     }
   },
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/deathvenom-qvp/openclaw-dropzone.git" },
+  "keywords": ["openclaw", "plugin", "upload", "drag-and-drop", "control-ui"],
   "description": "Dropzone: drag files and folders onto the webchat, or use the upload buttons; saved to the agent workspace in small pieces."
 }
