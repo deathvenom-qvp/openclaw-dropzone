@@ -80,3 +80,21 @@ No data migration is needed either way: both plugins write into the agent worksp
 
 ### Superseded
 - big-upload 0.3.0 (retired; rollback path above).
+
+## 6. Changelog — 0.4.1 (2026-12-12)
+
+Patch release: all eleven findings of the ponytail audit (`.scratch/ponytail-audit.md`) fixed.
+
+### Dropzone 0.4.1
+- **Retry trio (findings 1–3):** `finish` now retries inside `send`'s retry block like `chunk` — a lost reply no longer fails an upload the Gateway already saved (a repeated finish returns the saved path); the retry budget becomes time-based (keep retrying until 10 minutes elapse, or a plugin `Refused`), so a 2-minute outage stays resumable like the README promises; zero-byte single files are accepted (`begin` takes `size < 0` as the only file rejection, `finish` creates the empty part).
+- **One named scrub, dotfiles keep their dots (findings 4–5):** `safeName`'s character replace is extracted into a single segment scrub shared by folder members, so the rule never depends on arrival path or filesystem (SMB-safe); top-level dotfiles keep their leading dot, and an empty or all-dot name saves as `upload`.
+- **No zombie uploads (finding 6):** a failed `finish` discards its upload like a failed `chunk` does — no 10-minute linger against the `MAX_ACTIVE` cap.
+- **Contenteditable branch deleted (finding 7):** the untested `insertIntoDraft` branch with off-by-one newline math is gone; re-add with a test when the host swaps the editor.
+- **README depth note (finding 8):** the 100-level walk backstop is now documented ("folders deeper than 100 levels are not walked").
+- **Post-send insert pinned (finding 9):** the path line is delivered to the editor captured before the wait loop (navigation can no longer misdeliver it), and the progress band re-renders immediately after send — no stale "Uploading … 100%".
+- **Dead exports dropped (finding 10):** `safeName`, `safeRelativePath`, the `DEFAULT_MAX_FILES` re-export and `Refused` lose their unused `export`s.
+- **Tracked byproducts untracked (finding 11):** `graphify-out/cache/stat-index.json`, `.scratch/monitor.log`, `.scratch/tprobe.ts` and `package/` leave git; `package/` is now a pure build artifact — `npm run build` must run before install (the runbook already builds first).
+- **README behavior sync:** dotfiles keep dots everywhere, all-dot names save as `upload`, zero-byte files accepted.
+
+### Quality
+- Unit suite + `bash test/run.sh` re-run on the release tree (see the finisher report for exit codes and coverage).
