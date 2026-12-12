@@ -18,7 +18,9 @@ cleanup() {
 }
 [ -n "$(gw)" ] && { echo "port 18998 is in use"; rm -rf -- "$w" "$ws"; exit 1; }
 trap cleanup EXIT
-mkdir "$w/home" "$w/state" "$w/files"; chmod -R go-w "$w"
+mkdir "$w/home" "$w/state" "$w/files" "$w/tmp"; chmod -R go-w "$w"
+# Chromium's singleton socket lives in TMPDIR; the workspace path is too long for it.
+export TMPDIR="$w/tmp"
 cat > "$w/state/openclaw.json" <<J
 {"gateway":{"mode":"local","port":18998,"bind":"loopback","auth":{"mode":"token","token":"testtoken-local-only"}},
  "agents":{"defaults":{"workspace":"$ws","model":{"primary":"mock/mock"}}},
