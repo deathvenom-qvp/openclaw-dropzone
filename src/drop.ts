@@ -203,12 +203,27 @@ export function installDropZone(host: ControlUiHost): () => void {
     event.preventDefault();
     dragDepth = 0;
     overlay.hidden = true;
-    void collectDropped(transfer).then((dropped) => {
-      if (signal.aborted || dropped.length === 0) return;
-      queue.push(...dropped);
-      renderProgress();
-      void process();
-    });
+    // The walk can reject mid-way (a reader error); name the dropped items so
+    // the rejection toast has something to point at.
+    const names: string[] = [];
+    for (let i = 0; i < transfer.items.length; i += 1) {
+      const item = transfer.items[i];
+      const name = item?.webkitGetAsEntry()?.name ?? item?.getAsFile()?.name;
+      if (name) names.push(name);
+    }
+    const label = names.join(", ") || "dropped items";
+    void collectDropped(transfer)
+      .then((dropped) => {
+        if (signal.aborted || dropped.length === 0) return;
+        queue.push(...dropped);
+        renderProgress();
+        void process();
+      })
+      .catch((error) => {
+        if (signal.aborted) return;
+        rejected.push({ name: label, reason: messageOf(error) });
+        renderToast();
+      });
   }, { capture: true, signal });
 
   const retire = () => {

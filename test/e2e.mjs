@@ -50,6 +50,31 @@ for (let i = 0; i < 150; i++) { toastText = await p.evaluate(() => document.quer
 check("over-cap drop rejected by name", /huge\.bin/.test(toastText) && /250 MB limit/.test(toastText), JSON.stringify(toastText.slice(0, 160)));
 await p.locator(".dropzone-toast").getByRole("button", { name: "Dismiss" }).click(); await p.waitForTimeout(300);
 check("rejection toast dismissible", (await p.evaluate(() => document.querySelector(".dropzone-toast")?.hidden)) === true);
+// A walk error (reader rejects mid-walk) must surface as a toast, not vanish silently.
+// Patch the DataTransferItem prototype so the error entry wins whichever
+// accessor the walk uses, and however the event's transfer wraps the items.
+await p.evaluate(() => {
+  const dt = new DataTransfer();
+  dt.items.add(new File(["x"], "broken.txt"));
+  const bad = { isDirectory: true, isFile: false, name: "broken", createReader: () => ({ readEntries: (_ok, err) => err(new Error("reader died")) }) };
+  const proto = DataTransferItem.prototype;
+  window.__dzSaved = { entry: proto.webkitGetAsEntry, fsEntry: proto.getAsFileSystemEntry, file: proto.getAsFile };
+  proto.webkitGetAsEntry = () => bad;
+  proto.getAsFileSystemEntry = () => bad;
+  proto.getAsFile = () => null;
+  window.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
+});
+let walkToast = "";
+for (let i = 0; i < 150; i++) { walkToast = await p.evaluate(() => document.querySelector(".dropzone-toast")?.hidden === false ? document.querySelector(".dropzone-toast").innerText : ""); if (walkToast) break; await p.waitForTimeout(200); }
+check("walk-error drop surfaces a toast", /broken/.test(walkToast) && /reader died/.test(walkToast), JSON.stringify(walkToast.slice(0, 160)));
+await p.evaluate(() => {
+  const s = window.__dzSaved;
+  DataTransferItem.prototype.webkitGetAsEntry = s.entry;
+  DataTransferItem.prototype.getAsFileSystemEntry = s.fsEntry;
+  DataTransferItem.prototype.getAsFile = s.file;
+  delete window.__dzSaved;
+});
+await dismiss();
 check("nothing left over", !ls().some((n) => n.startsWith(".")), JSON.stringify(ls()));
 await ctx.close();
 // Hostile requests, straight at the plugin's handlers.
