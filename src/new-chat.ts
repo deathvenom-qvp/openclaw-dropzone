@@ -1,11 +1,13 @@
 import type { ControlUiHost } from "openclaw/plugin-sdk/control-ui";
-import { begin, call, describe, messageOf, pick, send, summary, withPath, type Job, type Kind } from "./upload.js";
+import { nameOf, pathLine, withPath, type Kind } from "./pure.js";
+import { begin, call, messageOf, pick, pickedFrom, send, summary, type Job } from "./upload.js";
 
 /*
  * OpenClaw shows composer actions only in existing chats. The New Chat page has
  * its own composer with no plugin slot, so this adds the same two buttons to its
  * toolbar. It relies on the page's class names: if those change, the buttons go
- * missing there and nothing else breaks.
+ * missing there and nothing else breaks. test/new-chat.mjs is the regression
+ * guard for that (ADR 0003 keeps it).
  */
 const COMPOSER = ".new-session-page__composer";
 const TOOLBAR = ".agent-chat__composer-lead";
@@ -32,7 +34,7 @@ function insert(job: Job, saved: string): boolean {
   const input = document.querySelector<HTMLTextAreaElement>(`${COMPOSER} ${INPUT}`);
   if (!input || input.disabled || input.readOnly) return false;
   const kept = input.value.trimEnd().length;
-  const added = withPath(input.value, job, saved).slice(kept);
+  const added = withPath(input.value, pathLine(job.kind, saved, job.ends.length, job.data.size)).slice(kept);
   input.setSelectionRange(kept, input.value.length);
   input.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType: "insertFromPaste", data: added }));
   input.setRangeText(added, kept, input.value.length, "end");
@@ -43,8 +45,8 @@ function insert(job: Job, saved: string): boolean {
 export function installNewChat(host: ControlUiHost): () => void {
   const retired = new AbortController();
   const buttons = new Map<Kind, HTMLButtonElement>();
-  const group = element("div", "big-upload-new-chat");
-  const status = element("div", "agent-chat__composer-status big-upload-status");
+  const group = element("div", "dropzone-new-chat");
+  const status = element("div", "agent-chat__composer-status dropzone-status");
   const title = element("strong", "");
   const detail = element("span", "agent-chat__composer-status-text");
   const dismiss = element("button", "btn btn--sm");
@@ -99,10 +101,10 @@ export function installNewChat(host: ControlUiHost): () => void {
     starting = true;
     render();
     try {
-      const job = await begin(host, kind, files, host.agents.selectedId ?? host.agents.defaultId ?? "main");
+      const job = await begin(host, pickedFrom(kind, files), host.agents.selectedId ?? host.agents.defaultId ?? "main");
       current = { job, abort: new AbortController() };
     } catch (error) {
-      notice = { title: `Couldn't upload ${describe(kind, files).name}`, text: messageOf(error), failed: true };
+      notice = { title: `Couldn't upload ${nameOf(kind, files)}`, text: messageOf(error), failed: true };
     } finally {
       starting = false;
     }

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { MAX_FILES, tooManyFiles } from "./limits.js";
+import { DEFAULT_MAX_FILES, tooManyFiles } from "./limits.js";
 
 const CHUNK_BYTES = 4 * 1024 * 1024;
 /** Keeps one request short when a folder holds many tiny files. */
@@ -51,9 +51,9 @@ export function safeRelativePath(input: unknown): string {
   return parts.map((part) => part.replace(/[\u0000-\u001f\u007f\\]/gu, "_")).join("/");
 }
 
-function readEntries(files: unknown): Entry[] {
+function readEntries(files: unknown, maxFileCount: number): Entry[] {
   if (!Array.isArray(files) || files.length === 0) throw new Error("The folder has no files");
-  if (files.length > MAX_FILES) throw new Error(tooManyFiles(files.length));
+  if (files.length > maxFileCount) throw new Error(tooManyFiles(files.length, maxFileCount));
   const seen = new Set<string>();
   let start = 0;
   return files.map((file: { path?: unknown; size?: unknown } | null) => {
@@ -139,15 +139,16 @@ async function publish({ part, dir, name, folder }: Upload): Promise<string> {
 }
 
 export default definePluginEntry({
-  id: "big-upload",
-  name: "Big Upload",
-  description: "Upload large files and folders from webchat in small pieces.",
+  id: "dropzone",
+  name: "Dropzone",
+  description: "Drag files and folders onto the chat, or use the upload buttons; saved to the agent workspace in small pieces.",
   register(api) {
     const uploads = new Map<string, Upload>();
     /** Saved paths by upload id, so a browser that lost the reply can ask again. */
     const finished = new Map<string, string>();
-    const configured = (api.pluginConfig as { maxMb?: number } | undefined)?.maxMb;
-    const maxBytes = (configured ?? DEFAULT_MAX_MB) * 1024 * 1024;
+    const config = api.pluginConfig as { maxMb?: number; maxFiles?: number } | undefined;
+    const maxBytes = (config?.maxMb ?? DEFAULT_MAX_MB) * 1024 * 1024;
+    const maxFileCount = config?.maxFiles ?? DEFAULT_MAX_FILES;
 
     const discard = async (id: string) => {
       const upload = uploads.get(id);
@@ -175,7 +176,7 @@ export default definePluginEntry({
     /** Thrown errors are masked by the Gateway, so return a message the browser can show. */
     const method = (name: string, work: (params: Record<string, unknown>) => Promise<Record<string, unknown>>) =>
       api.registerGatewayMethod(
-        `big-upload.${name}`,
+        `dropzone.${name}`,
         async ({ params }) => {
           try {
             return { ok: true, ...(await work(params)) };
@@ -190,7 +191,7 @@ export default definePluginEntry({
       const cfg = api.runtime.config.current() as Parameters<typeof api.runtime.agent.resolveAgentWorkspaceDir>[0];
       if (cfg.gateway?.uploads?.enabled === false) throw new Error("Uploads are turned off on this Gateway");
       const folder = params.files !== undefined;
-      const entries = folder ? readEntries(params.files) : [{ path: "", size: params.size as number, start: 0 }];
+      const entries = folder ? readEntries(params.files, maxFileCount) : [{ path: "", size: params.size as number, start: 0 }];
       const size = entries.reduce((total, entry) => total + entry.size, 0);
       if (!folder && (!Number.isSafeInteger(size) || size < 1)) throw new Error("The file is empty");
       if (size > maxBytes) {

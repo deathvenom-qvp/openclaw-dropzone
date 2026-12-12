@@ -6,6 +6,8 @@ import { build } from "esbuild";
 
 fs.rmSync("dist", { recursive: true, force: true });
 await build({ entryPoints: ["src/index.ts"], outfile: "dist/index.js", bundle: true, platform: "node", format: "esm", target: "node22", external: ["openclaw/*"] });
+// The DOM-free logic, bundled for test/unit.mjs (walk, caps, toast, draft text).
+await build({ entryPoints: ["src/pure.ts"], outfile: "dist/pure.mjs", bundle: true, platform: "neutral", format: "esm", target: "es2022" });
 const ui = { bundle: true, minify: true, write: false, loader: { ".svg": "dataurl" } };
 const js = (await build({ ...ui, entryPoints: ["src/control-ui.ts"], platform: "browser", format: "esm", target: "es2022" })).outputFiles[0].contents;
 const css = (await build({ ...ui, entryPoints: ["src/control-ui.css"] })).outputFiles[0].contents;

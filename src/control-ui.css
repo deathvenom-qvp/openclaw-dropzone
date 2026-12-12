@@ -9,22 +9,33 @@
     width: 21px;
     height: 21px;
     background: currentColor;
-    mask: var(--big-upload-icon) center / contain no-repeat;
+    mask: var(--dropzone-icon) center / contain no-repeat;
   }
 }
 .agent-chat__composer-action[aria-label="Upload large file"] {
-  --big-upload-icon: url("./icon.svg");
+  --dropzone-icon: url("./icon.svg");
 }
 .agent-chat__composer-action[aria-label="Upload folder"] {
-  --big-upload-icon: url("./folder.svg");
+  --dropzone-icon: url("./folder.svg");
 }
+
+/* ADR 0003: the upload control REPLACES the default add-files button. The host
+   offers no hook to remove it, so hide it by class name — the same approach as
+   the New Chat toolbar patch, with the same risk: if the class changes, the
+   default button reappears beside ours and nothing breaks. test/e2e.mjs guards
+   that the control is hidden in a chat. */
+.agent-chat__composer-footer .agent-chat__attach-menu,
+.new-session-page__composer .agent-chat__attach-menu {
+  display: none;
+}
+
 /* The New Chat page, where new-chat.ts adds the buttons itself. */
-.big-upload-new-chat {
+.dropzone-new-chat {
   display: flex;
   flex: none;
   align-items: center;
 }
-.big-upload-status {
+.dropzone-status {
   margin-block-end: 6px;
   &[hidden] {
     display: none;
@@ -41,4 +52,66 @@
   & .btn {
     flex: none;
   }
+}
+
+/* The drag-anywhere overlay (ADR 0003). pointer-events:none so the drop lands
+   on the page underneath; window-level listeners do the catching. */
+.dropzone-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border: 3px dashed var(--accent, #7aa2f7);
+  background: color-mix(in srgb, var(--accent, #7aa2f7) 8%, transparent);
+  color: var(--text-strong, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* Progress band and Rejection toast for drops: dismissible, naming what happened. */
+.dropzone-band {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong, #555);
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-content, var(--bg-elevated, #23252b));
+  box-shadow: var(--shadow-sm, 0 6px 24px rgb(0 0 0 / 25%));
+  font-size: 13px;
+  &[hidden] {
+    display: none;
+  }
+  & .dropzone-band__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .dropzone-band__detail {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    max-height: 30vh;
+    overflow: auto;
+  }
+  & .btn {
+    flex: none;
+  }
+}
+.dropzone-toast {
+  bottom: 64px;
 }

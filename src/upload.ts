@@ -1,17 +1,20 @@
 import type { ControlUiHost } from "openclaw/plugin-sdk/control-ui";
-import { MAX_FILES, tooManyFiles } from "./limits.js";
+import { countFiles, mb, nameOf, type BlobLike, type Kind } from "./pure.js";
 
 type Reply = { ok: boolean; error?: string; id?: string; chunkBytes?: number; chunkFiles?: number; path?: string };
 
-export type Kind = "file" | "folder";
+export type { Kind };
 
-const mb = (bytes: number) => (bytes / 1048576).toFixed(bytes < 10 * 1048576 ? 1 : 0);
+/** One file of an upload: its path inside the upload, and its bytes. */
+export type Item = { path: string; size: number; blob: BlobLike };
+/** What the user handed us: a picked or dropped file, or a whole folder. */
+export type Picked = { kind: Kind; name: string; items: Item[] };
 
 /** An answer from the plugin, as opposed to a dropped connection worth retrying. */
-class Refused extends Error {}
+export class Refused extends Error {}
 
 export async function call(host: ControlUiHost, name: string, params: Record<string, unknown>): Promise<Reply> {
-  const reply = (await host.request(`big-upload.${name}`, params)) as Reply;
+  const reply = (await host.request(`dropzone.${name}`, params)) as Reply;
   if (!reply.ok) throw new Refused(reply.error ?? "Upload failed");
   return reply;
 }
@@ -37,8 +40,8 @@ function toBase64(blob: Blob): Promise<string> {
 }
 
 export type Job = {
-  kind: Kind;
   name: string;
+  kind: Kind;
   /** Every file back to back. The browser reads each one only when its turn comes. */
   data: Blob;
   /** Where each file ends in `data`. */
@@ -50,22 +53,34 @@ export type Job = {
   startedAt: number;
 };
 
-/** A folder's own name, and its files by their path inside it. */
-export function describe(kind: Kind, files: File[]): { name: string; request: Record<string, unknown> } {
-  if (kind === "file") return { name: files[0].name, request: { size: files[0].size } };
-  const inside = files.map((file) => ({ path: file.webkitRelativePath.split("/").slice(1).join("/"), size: file.size }));
-  return { name: files[0].webkitRelativePath.split("/")[0], request: { files: inside } };
+/** Turn picker files into the pipeline's shape: a folder's files by their path inside it. */
+export function pickedFrom(kind: Kind, files: File[]): Picked {
+  if (kind === "file") return { kind, name: files[0].name, items: [{ path: "", size: files[0].size, blob: files[0] }] };
+  return {
+    kind,
+    name: nameOf("folder", files),
+    items: files.map((file) => ({ path: file.webkitRelativePath.split("/").slice(1).join("/"), size: file.size, blob: file })),
+  };
 }
 
 /** Ask the Gateway for room. Nothing is sent yet. */
-export async function begin(host: ControlUiHost, kind: Kind, files: File[], agentId: string): Promise<Job> {
-  if (files.length > MAX_FILES) throw new Error(tooManyFiles(files.length));
-  const { name, request } = describe(kind, files);
-  const reply = await call(host, "begin", { name, ...request, agentId });
+export async function begin(host: ControlUiHost, picked: Picked, agentId: string): Promise<Job> {
+  const request =
+    picked.kind === "folder"
+      ? { files: picked.items.map(({ path, size }) => ({ path, size })) }
+      : { size: picked.items[0].size };
+  const reply = await call(host, "begin", { name: picked.name, ...request, agentId });
   let end = 0;
   return {
-    kind, name, data: new Blob(files), ends: files.map((file) => (end += file.size)),
-    id: reply.id!, chunkBytes: reply.chunkBytes!, chunkFiles: reply.chunkFiles!, sent: 0, startedAt: Date.now(),
+    name: picked.name,
+    kind: picked.kind,
+    data: new Blob(picked.items.map((item) => item.blob as Blob)),
+    ends: picked.items.map((item) => (end += item.size)),
+    id: reply.id!,
+    chunkBytes: reply.chunkBytes!,
+    chunkFiles: reply.chunkFiles!,
+    sent: 0,
+    startedAt: Date.now(),
   };
 }
 
@@ -98,18 +113,12 @@ export async function send(host: ControlUiHost, job: Job, signal: AbortSignal, p
   return (await call(host, "finish", { id: job.id })).path!;
 }
 
-const count = (job: Job) => (job.kind === "folder" ? `${job.ends.length.toLocaleString("en-US")} ${job.ends.length === 1 ? "file" : "files"}` : "");
+const count = (job: Job) => (job.kind === "folder" ? countFiles(job.ends.length) : "");
 
 export function summary(job: Job): string {
   const total = job.data.size;
   const percent = total ? Math.floor((job.sent / total) * 100) : 100;
   return `${mb(job.sent)} of ${mb(total)} MB (${percent}%)${count(job) && `, ${count(job)}`}`;
-}
-
-/** The draft with the line that tells the agent where the upload is. */
-export function withPath(draft: string, job: Job, saved: string): string {
-  const line = job.kind === "folder" ? `Uploaded folder: ${saved} (${count(job)}, ${mb(job.data.size)} MB)` : `Uploaded file: ${saved}`;
-  return `${draft.trim() ? `${draft.trimEnd()}\n\n` : ""}${line}`;
 }
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

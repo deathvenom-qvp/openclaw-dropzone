@@ -1,10 +1,11 @@
 {
-  "name": "openclaw-plugin-big-upload",
-  "version": "0.3.0",
+  "name": "openclaw-plugin-dropzone",
+  "version": "0.4.0",
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "tsc -p tsconfig.json --noEmit && node build.mjs"
+    "build": "tsc -p tsconfig.json --noEmit && node build.mjs",
+    "test": "node --test --experimental-test-coverage test/unit.mjs"
   },
   "files": [
     "dist",
@@ -25,11 +26,11 @@
       "./dist/index.js"
     ],
     "compat": {
-      "pluginApi": ">=2026.12.5"
+      "pluginApi": "2026.12.8"
     },
     "build": {
-      "openclawVersion": "2026.12.5"
+      "openclawVersion": "2026.12.8"
     }
   },
-  "description": "Upload large files and folders from OpenClaw webchat in small pieces."
+  "description": "Dropzone: drag files and folders onto the webchat, or use the upload buttons; saved to the agent workspace in small pieces."
 }

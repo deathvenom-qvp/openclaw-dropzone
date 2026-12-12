@@ -1,6 +1,8 @@
 import { defineControlUiPlugin, type ControlUiAction } from "openclaw/plugin-sdk/control-ui";
+import { installDropZone } from "./drop.js";
 import { installNewChat } from "./new-chat.js";
-import { begin, call, describe, messageOf, pick, send, summary, withPath, type Job, type Kind } from "./upload.js";
+import { nameOf, pathLine, withPath } from "./pure.js";
+import { begin, call, messageOf, pick, pickedFrom, send, summary, type Job, type Kind } from "./upload.js";
 
 type Context = Parameters<ControlUiAction["run"]>[0];
 
@@ -21,7 +23,7 @@ async function follow(context: Context, job: Job, changed: () => void): Promise<
     const saved = await send(host, job, task.signal, progress);
     // Keep the job until the draft can take the path, so a retired view can still deliver it.
     task.signal.throwIfAborted();
-    const inserted = task.propose(withPath(composer.draft, job, saved), { title: job.kind === "folder" ? "Folder uploaded" : "File uploaded", insert: true });
+    const inserted = task.propose(withPath(composer.draft, pathLine(job.kind, saved, job.ends.length, job.data.size)), { title: job.kind === "folder" ? "Folder uploaded" : "File uploaded", insert: true });
     jobs.delete(keyOf(context));
     changed();
     await inserted;
@@ -37,7 +39,7 @@ async function follow(context: Context, job: Job, changed: () => void): Promise<
 }
 
 export default defineControlUiPlugin({
-  id: "big-upload",
+  id: "dropzone",
   activate(host) {
     const changed = () => host.ui.invalidate();
     const register = (kind: Kind, id: string, label: string) =>
@@ -54,12 +56,12 @@ export default defineControlUiPlugin({
           const files = await pick(kind);
           if (files.length === 0 || context.signal.aborted || jobs.has(keyOf(context))) return;
           try {
-            const job = await begin(context.host, kind, files, context.agentId ?? "main");
+            const job = await begin(context.host, pickedFrom(kind, files), context.agentId ?? "main");
             jobs.set(keyOf(context), job);
             changed();
             await follow(context, job, changed);
           } catch (error) {
-            if (!context.signal.aborted) context.composer.startTask({ title: `Uploading ${describe(kind, files).name}` }).fail(messageOf(error));
+            if (!context.signal.aborted) context.composer.startTask({ title: `Uploading ${nameOf(kind, files)}` }).fail(messageOf(error));
           }
         },
         async attach(context) {
@@ -69,6 +71,11 @@ export default defineControlUiPlugin({
       });
     register("file", "upload", "Upload large file");
     register("folder", "upload-folder", "Upload folder");
-    return installNewChat(host);
+    const drop = installDropZone(host);
+    const newChat = installNewChat(host);
+    return () => {
+      drop();
+      newChat();
+    };
   },
 });
